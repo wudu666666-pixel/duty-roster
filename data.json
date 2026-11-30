@@ -1,6 +1,6 @@
 {
   "schema": "v2",
-  "updated_at": "2026-11-27",
+  "updated_at": "2026-11-30",
   "schedule": {
     "2026-11-09": {
       "leader": "杜开堂",
@@ -129,7 +129,7 @@
       "kuzhang": "邹林建"
     },
     "2026-11-30": {
-      "leader": "",
+      "leader": "黄斌斌",
       "support": "范建平",
       "factory": "罗永春",
       "kuzhang": "张林健"
