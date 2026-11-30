@@ -223,7 +223,11 @@
         <input type="number" id="importYear" value="2026" min="2020" max="2099" style="width:90px;padding:7px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:14px;font-family:inherit;">
         <button class="btn-primary btn-sm" onclick="document.getElementById('docxFile').click()">⇧ 选择 Word 文件（.docx）</button>
         <input type="file" id="docxFile" accept=".docx" style="display:none" onchange="importDocx(event)">
-        <span style="font-size:12px;color:#9ca3af;">自动读取表格人名和电话，覆盖同日期数据</span>
+        <label style="display:inline-flex;align-items:center;gap:5px;margin-left:8px;font-size:13px;color:#374151;cursor:pointer;">
+          <input type="checkbox" id="importReplace" checked style="cursor:pointer;">
+          导入前清空旧排班（推荐）
+        </label>
+        <span style="font-size:12px;color:#9ca3af;">不勾则只覆盖同日期数据</span>
       </div>
       <div id="importMsg" style="font-size:13px;line-height:1.7;margin-top:10px;"></div>
     </div>
@@ -403,15 +407,22 @@ async function importDocx(e) {
   if (!f) return;
   e.target.value = "";
   const year = parseInt(document.getElementById("importYear").value, 10) || new Date().getFullYear();
+  const clear = document.getElementById("importReplace").checked;
   setImportMsg("正在读取「" + f.name + "」…", "#6b7385");
   try {
+    if (clear) {
+      schedule = {};
+      phones = {};
+      setImportMsg("🧹 已清空旧排班，正在导入新数据…", "#6b7385");
+    }
     const buf = await f.arrayBuffer();
     const xml = await unzipEntry(buf, "word/document.xml");
     const res = parseScheduleXml(xml, year);
     if (res.dates === 0) throw new Error("没找到日期行");
     renderTable(); renderGen();
     setImportMsg(
-      "导入成功 ✓ 识别 <b>" + res.dates + "</b> 个日期、" + res.people + " 条值班、" + res.phones + " 个电话",
+      "导入成功 ✓ 识别 <b>" + res.dates + "</b> 个日期、" + res.people + " 条值班、" + res.phones + " 个电话" +
+      (clear ? "（旧排班已清空）" : "（同日期已覆盖）"),
       "#16a34a"
     );
     showToast("Word 排班表导入成功 ✓");
