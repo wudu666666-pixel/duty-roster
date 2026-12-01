@@ -402,6 +402,7 @@ async function getValidHashes() {
 }
 
 /* ========= Tab ========= */
+let _currentTab = "gen";
 function switchTab(name) {
   _currentTab = name;
   for (const n of ["gen","edit","plant"]) {
