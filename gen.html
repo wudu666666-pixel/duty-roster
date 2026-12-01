@@ -39,6 +39,15 @@
   .tab.active { color: #1e5bbf; border-bottom-color: #1e5bbf; background: #f8fafc; }
   .tab:hover:not(.active) { color: #1a2238; }
   .tab.locked { color: #cbd5e1; cursor: not-allowed; }
+  .admin-only { display: none !important; }
+  body.admin .admin-only { display: block !important; }
+  body.admin .admin-only.edit-toolbar { display: flex !important; }
+  .readonly-hint {
+    background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;
+    padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 13px;
+  }
+  body.admin .readonly-hint { display: none !important; }
+  input:disabled { background: #f1f5f9; color: #64748b; cursor: not-allowed; }
 
   .panel {
     background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
@@ -185,8 +194,8 @@
 
   <div class="tabs">
     <div class="tab active" id="tab-gen" onclick="switchTab('gen')">① 生成通知文字</div>
-    <div class="tab locked" id="tab-edit" onclick="tryGotoEdit()">② 干部排班</div>
-    <div class="tab locked" id="tab-plant" onclick="tryGotoEdit()">③ 厂务部值班</div>
+    <div class="tab" id="tab-edit" onclick="switchTab('edit')">② 干部排班</div>
+    <div class="tab" id="tab-plant" onclick="switchTab('plant')">③ 厂务部值班</div>
   </div>
 
   <!-- ========= ① 生成通知 ========= -->
@@ -216,7 +225,10 @@
 
   <!-- ========= ② 干部排班 ========= -->
   <div id="panel-edit" style="display:none;">
-    <div class="panel">
+    <div class="readonly-hint" id="editReadonlyHint">
+      👀 只读模式 · 请管理员登录后才能编辑
+    </div>
+    <div class="panel admin-only">
       <h3>从 Word 排班表导入</h3>
       <div class="edit-toolbar" style="border:none;padding:0;margin:0;">
         <label>年份</label>
@@ -233,15 +245,15 @@
     </div>
 
     <div class="panel">
-      <h3>编辑干部排班表</h3>
-      <div class="edit-toolbar">
+      <h3>干部排班表</h3>
+      <div class="edit-toolbar admin-only">
         <button class="btn-success btn-sm" onclick="saveSchedule()">💾 保存（本机）</button>
         <button class="btn-primary btn-sm" onclick="pushCloud()">☁️ 一键推送到云端</button>
         <button class="btn-ghost btn-sm" onclick="exportData()">⇩ 导出 JSON（备用）</button>
         <button class="btn-warn btn-sm" onclick="resetSchedule()">↺ 恢复原始</button>
       </div>
       <div id="scheduleTable"></div>
-      <div class="sync-tip" id="scheduleTip">
+      <div class="sync-tip admin-only" id="scheduleTip">
         <b>推送到云端（首次需设置 token）：</b> 点「☁️ 一键推送到云端」→ 按提示输入 GitHub token（只存本机浏览器）→ 以后一键推送，同事刷新页面即看到最新。
       </div>
     </div>
@@ -249,9 +261,12 @@
 
   <!-- ========= ③ 厂务部值班 ========= -->
   <div id="panel-plant" style="display:none;">
+    <div class="readonly-hint" id="plantReadonlyHint">
+      👀 只读模式 · 请管理员登录后才能编辑
+    </div>
     <div class="panel">
       <h3>厂务部值班人员（按周排班）</h3>
-      <div class="edit-toolbar">
+      <div class="edit-toolbar admin-only">
         <button class="btn-success btn-sm" onclick="savePlant()">💾 保存（本机）</button>
         <button class="btn-primary btn-sm" onclick="pushCloud()">☁️ 一键推送到云端</button>
         <button class="btn-ghost btn-sm" onclick="exportData()">⇩ 导出 JSON（备用）</button>
@@ -259,7 +274,7 @@
         <button class="btn-primary btn-sm" onclick="addPlantRow()">＋ 新增一周</button>
       </div>
       <div id="plantTable"></div>
-      <div class="sync-tip">
+      <div class="sync-tip admin-only">
         <b>推送到云端（首次需设置 token）：</b> 点「☁️ 一键推送到云端」→ 按提示输入 GitHub token（只存本机浏览器）→ 以后一键推送，同事刷新页面即看到最新。
       </div>
     </div>
@@ -350,19 +365,23 @@ async function sha256(str) {
 }
 
 /* ========= 管理员登录 ========= */
+function applyAdminUI() {
+  document.body.classList.toggle("admin", isAdmin);
+  // 刷新已打开的 tab 表格
+  if (_currentTab === "edit") renderTable();
+  if (_currentTab === "plant") renderPlant();
+}
 async function adminLogin() {
   const p = document.getElementById("adminPwd").value;
   if (!p) { showToast("请输入密码", true); return; }
   const h = await sha256(p);
-  // 运行时 hash 列表
   const valid = await getValidHashes();
   if (valid.includes(h)) {
     isAdmin = true;
     lsSet("tianfu_admin", "1");
     document.getElementById("adminLoginArea").style.display = "none";
     document.getElementById("adminArea").style.display = "flex";
-    document.getElementById("tab-edit").classList.remove("locked");
-    document.getElementById("tab-plant").classList.remove("locked");
+    applyAdminUI();
     showToast("管理员登录成功 ✓");
   } else {
     showToast("密码错误", true);
@@ -373,9 +392,7 @@ function adminLogout() {
   lsSet("tianfu_admin", "");
   document.getElementById("adminLoginArea").style.display = "flex";
   document.getElementById("adminArea").style.display = "none";
-  document.getElementById("tab-edit").classList.add("locked");
-  document.getElementById("tab-plant").classList.add("locked");
-  if (["edit","plant"].includes(_currentTab)) switchTab("gen");
+  applyAdminUI();
 }
 async function getValidHashes() {
   // 用默认密码 + 云端 data.json 里配置的 extra_hashes（如果有）
@@ -385,13 +402,7 @@ async function getValidHashes() {
 }
 
 /* ========= Tab ========= */
-let _currentTab = "gen";
-function tryGotoEdit() {
-  if (!isAdmin) { showToast("请先管理员登录", true); return; }
-  switchTab(event.currentTarget.id.replace("tab-",""));
-}
 function switchTab(name) {
-  if (["edit","plant"].includes(name) && !isAdmin) { showToast("请先管理员登录", true); return; }
   _currentTab = name;
   for (const n of ["gen","edit","plant"]) {
     document.getElementById("tab-" + n).classList.toggle("active", name === n);
@@ -572,6 +583,7 @@ function renderTable() {
     { k: "factory", n: "生产厂长" },
     { k: "kuzhang", n: "值班课长" }
   ];
+  const disabled = !isAdmin ? " disabled" : "";
   let html = '<div class="table-scroll"><table class="schedule"><thead><tr>';
   html += '<th class="date-col">日期</th>';
   roles.forEach(r => html += '<th class="' + (r.cls||"") + '">' + r.n + '</th>');
@@ -588,7 +600,7 @@ function renderTable() {
     roles.forEach(r => {
       const val = (schedule[k] && schedule[k][r.k]) || "";
       html += '<td class="' + (r.cls||"") + '">'
-            + '<input type="text" value="' + escapeAttr(val) + '" data-col="' + k + '" data-row="' + r.k + '"></td>';
+            + '<input type="text"' + disabled + ' value="' + escapeAttr(val) + '" data-col="' + k + '" data-row="' + r.k + '"></td>';
     });
     html += '</tr>';
   });
@@ -596,6 +608,7 @@ function renderTable() {
   root.innerHTML = html;
   root.querySelectorAll("input").forEach(inp => {
     inp.addEventListener("input", function() {
+      if (!isAdmin) { this.value = (schedule[this.dataset.col] || {})[this.dataset.row] || ""; return; }
       const col = this.dataset.col, row = this.dataset.row;
       if (!schedule[col]) schedule[col] = {};
       schedule[col][row] = this.value.trim();
@@ -617,6 +630,7 @@ function resetSchedule() {
 /* ========= 厂务部 ========= */
 function renderPlant() {
   const root = document.getElementById("plantTable");
+  const disabled = !isAdmin ? " disabled" : "";
   let html = '<div class="table-scroll"><table class="schedule plant-schedule"><thead><tr>';
   html += '<th class="date-range-col">起止日期</th>';
   html += '<th class="name-col">值班人员</th>';
@@ -626,17 +640,18 @@ function renderPlant() {
   plant.forEach((row, idx) => {
     html += '<tr>';
     html += '<td class="date-range-col"><div class="date-range-wrap">'
-          + '<input type="date" value="' + escapeAttr(row.start) + '" data-idx="' + idx + '" data-f="start">'
+          + '<input type="date"' + disabled + ' value="' + escapeAttr(row.start) + '" data-idx="' + idx + '" data-f="start">'
           + '<span class="sep">—</span>'
-          + '<input type="date" value="' + escapeAttr(row.end) + '" data-idx="' + idx + '" data-f="end">'
+          + '<input type="date"' + disabled + ' value="' + escapeAttr(row.end) + '" data-idx="' + idx + '" data-f="end">'
           + '</div></td>';
-    html += '<td class="name-col"><input type="text" value="' + escapeAttr(row.name) + '" data-idx="' + idx + '" data-f="name" placeholder="姓名"></td>';
-    html += '<td class="phone-col"><input type="text" value="' + escapeAttr(row.phone) + '" data-idx="' + idx + '" data-f="phone" placeholder="电话"></td>';
-    html += '<td class="op-col"><button class="btn-danger btn-sm" onclick="removePlantRow(' + idx + ')">🗑</button></td>';
+    html += '<td class="name-col"><input type="text"' + disabled + ' value="' + escapeAttr(row.name) + '" data-idx="' + idx + '" data-f="name" placeholder="姓名"></td>';
+    html += '<td class="phone-col"><input type="text"' + disabled + ' value="' + escapeAttr(row.phone) + '" data-idx="' + idx + '" data-f="phone" placeholder="电话"></td>';
+    html += '<td class="op-col">' + (isAdmin ? '<button class="btn-danger btn-sm" onclick="removePlantRow(' + idx + ')">🗑</button>' : '<span style="color:#9ca3af;font-size:12px;">—</span>') + '</td>';
     html += '</tr>';
   });
   html += '</tbody></table></div>';
   root.innerHTML = html;
+  if (!isAdmin) return;
   root.querySelectorAll("input").forEach(inp => {
     inp.addEventListener("input", function() {
       const idx = +this.dataset.idx, f = this.dataset.f;
@@ -902,9 +917,8 @@ async function doPush(token) {
     isAdmin = true;
     document.getElementById("adminLoginArea").style.display = "none";
     document.getElementById("adminArea").style.display = "flex";
-    document.getElementById("tab-edit").classList.remove("locked");
-    document.getElementById("tab-plant").classList.remove("locked");
   }
+  applyAdminUI();
   // 云端加载
   await loadCloud();
 })();
