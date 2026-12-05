@@ -728,17 +728,15 @@ function buildText(date) {
       { k: "factory", n: "生产厂长" },
       { k: "kuzhang", n: "值班课长" }
     ];
-    roleList.forEach((r, i) => {
+    // 无值班人的角色整行省略（如周末无支撑干部）
+    const blocks = [];
+    roleList.forEach(r => {
       const name = (data[r.k] || "").trim();
+      if (!name) return;
       const phone = phones[name] || "";
-      if (name) {
-        t += r.n + "：" + name + "\n";
-        t += "电话：" + phone + "\n";
-        if (i < roleList.length - 1) t += "\n";
-      } else {
-        t += r.n + "：（暂无排班）\n\n";
-      }
+      blocks.push(r.n + "：" + name + "\n电话：" + phone);
     });
+    t += blocks.join("\n\n") + "\n";
   }
   const pl = findPlantOn(k);
   t += "\n";
