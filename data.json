@@ -1,6 +1,6 @@
 {
   "schema": "v2",
-  "updated_at": "2026-12-07",
+  "updated_at": "2026-12-08",
   "schedule": {
     "2026-12-01": {
       "leader": "杜开堂",
@@ -52,7 +52,7 @@
       "support": "赖志林",
       "factory": "张永彪",
       "kuzhang": "张林健",
-      "leader": "刘奕丰"
+      "leader": "黄斌斌"
     },
     "2026-12-10": {
       "support": "李文龙",
@@ -64,7 +64,7 @@
       "support": "张富财",
       "factory": "张永彪",
       "kuzhang": "雷荣增",
-      "leader": ""
+      "leader": "杜开堂"
     },
     "2026-12-14": {
       "support": "石凌斌",
@@ -73,11 +73,13 @@
     },
     "2026-12-12": {
       "factory": "张永彪",
-      "kuzhang": "官叶腾"
+      "kuzhang": "官叶腾",
+      "leader": "杜开堂"
     },
     "2026-12-13": {
       "factory": "张永彪",
-      "kuzhang": "谢宇洋"
+      "kuzhang": "谢宇洋",
+      "leader": "杜开堂"
     },
     "2026-12-15": {
       "support": "罗霜",
