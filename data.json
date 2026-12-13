@@ -1,6 +1,6 @@
 {
   "schema": "v2",
-  "updated_at": "2026-12-08",
+  "updated_at": "2026-12-13",
   "schedule": {
     "2026-12-01": {
       "leader": "杜开堂",
@@ -82,12 +82,12 @@
       "leader": "杜开堂"
     },
     "2026-12-15": {
-      "support": "罗霜",
+      "support": "范建平",
       "factory": "罗永春",
       "kuzhang": "傅兵安"
     },
     "2026-12-16": {
-      "support": "范建平",
+      "support": "罗霜",
       "factory": "罗永春",
       "kuzhang": "赖绍彬"
     },
