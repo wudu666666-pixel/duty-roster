@@ -1,6 +1,6 @@
 {
   "schema": "v2",
-  "updated_at": "2026-12-13",
+  "updated_at": "2026-12-14",
   "schedule": {
     "2026-12-01": {
       "leader": "杜开堂",
@@ -69,7 +69,8 @@
     "2026-12-14": {
       "support": "石凌斌",
       "factory": "罗永春",
-      "kuzhang": "卢治"
+      "kuzhang": "卢治",
+      "leader": "杜开堂"
     },
     "2026-12-12": {
       "factory": "张永彪",
@@ -84,22 +85,26 @@
     "2026-12-15": {
       "support": "范建平",
       "factory": "罗永春",
-      "kuzhang": "傅兵安"
+      "kuzhang": "傅兵安",
+      "leader": "杜开堂"
     },
     "2026-12-16": {
       "support": "罗霜",
       "factory": "罗永春",
-      "kuzhang": "赖绍彬"
+      "kuzhang": "赖绍彬",
+      "leader": "刘奕丰"
     },
     "2026-12-17": {
       "support": "赖志林",
       "factory": "罗永春",
-      "kuzhang": "王胜"
+      "kuzhang": "王胜",
+      "leader": "刘奕丰"
     },
     "2026-12-18": {
       "support": "李文龙",
       "factory": "罗永春",
-      "kuzhang": "陈春鑫"
+      "kuzhang": "陈春鑫",
+      "leader": "华鹏"
     },
     "2026-12-21": {
       "support": "张富财",
@@ -108,11 +113,13 @@
     },
     "2026-12-19": {
       "factory": "罗永春",
-      "kuzhang": "邹林建"
+      "kuzhang": "邹林建",
+      "leader": "刘奕丰"
     },
     "2026-12-20": {
       "factory": "罗永春",
-      "kuzhang": "张林健"
+      "kuzhang": "张林健",
+      "leader": "华鹏"
     },
     "2026-12-22": {
       "support": "石凌斌",
