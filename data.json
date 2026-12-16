@@ -1,6 +1,6 @@
 {
   "schema": "v2",
-  "updated_at": "2026-12-15",
+  "updated_at": "2026-12-16",
   "schedule": {
     "2026-12-01": {
       "leader": "杜开堂",
@@ -112,12 +112,12 @@
       "kuzhang": "雷荣增"
     },
     "2026-12-19": {
-      "factory": "罗永春",
+      "factory": "刘奕丰",
       "kuzhang": "邹林建",
       "leader": "刘奕丰"
     },
     "2026-12-20": {
-      "factory": "罗永春",
+      "factory": "刘奕丰",
       "kuzhang": "张林健",
       "leader": "华鹏"
     },
@@ -147,11 +147,11 @@
       "kuzhang": "陈春鑫"
     },
     "2026-12-26": {
-      "factory": "刘奕丰",
+      "factory": "罗永春",
       "kuzhang": "赖绍彬"
     },
     "2026-12-27": {
-      "factory": "刘奕丰",
+      "factory": "罗永春",
       "kuzhang": "王胜"
     },
     "2026-12-29": {
