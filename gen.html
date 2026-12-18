@@ -741,10 +741,10 @@ function buildText(date) {
   const pl = findPlantOn(k);
   t += "\n";
   if (pl && pl.name) {
-    t += "厂务应急值班主管：" + pl.name + "\n";
+    t += "技术设备应急值班主管：" + pl.name + "\n";
     if (pl.phone) t += "电话：" + pl.phone + "\n";
   } else {
-    t += "厂务应急值班主管：（暂无排班）\n";
+    t += "技术设备应急值班主管：（暂无排班）\n";
   }
   return t.trim() + "\n";
 }
