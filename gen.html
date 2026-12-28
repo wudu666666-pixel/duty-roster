@@ -929,10 +929,10 @@ function buildDocxXml() {
   const first = new Date(keys[0] + "T00:00:00");
   const last = new Date(keys[keys.length - 1] + "T00:00:00");
   const start = new Date(first);
-  // 从排班第一天开始画（不回退到周日，避免出现上个月的空日期列）
-  const weeks = [[]];
+  // 日期连续排：每 7 天一块，中间不留空格
+  const weeks = [];
   for (const d = new Date(start); d <= last; d.setDate(d.getDate() + 1)) {
-    if (d.getDay() === 0 && weeks[weeks.length - 1].length > 0) weeks.push([]);
+    if (!weeks.length || weeks[weeks.length - 1].length >= 7) weeks.push([]);
     weeks[weeks.length - 1].push(new Date(d));
   }
   // —— 表格 ——
