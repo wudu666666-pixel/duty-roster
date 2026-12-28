@@ -249,6 +249,7 @@
       <div class="edit-toolbar admin-only">
         <button class="btn-success btn-sm" onclick="saveSchedule()">💾 保存（本机）</button>
         <button class="btn-primary btn-sm" onclick="pushCloud()">☁️ 一键推送到云端</button>
+        <button class="btn-primary btn-sm" onclick="exportDocx()">📄 导出 Word 排班表</button>
         <button class="btn-ghost btn-sm" onclick="exportData()">⇩ 导出 JSON（备用）</button>
         <button class="btn-warn btn-sm" onclick="resetSchedule()">↺ 恢复原始</button>
       </div>
@@ -816,6 +817,127 @@ function copyExport() {
     () => { showToast("JSON 已复制 ✓ 去 GitHub 粘贴吧"); document.getElementById("exportModal").style.display = "none"; },
     () => showToast("复制失败，请手动选", true)
   );
+}
+
+/* ========= 导出 Word 排班表（.docx） ========= */
+const CRC_T = (function () {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_T[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+// 生成 ZIP（stored 不压缩，docx 可正常打开）
+function makeZip(files) {
+  const enc = new TextEncoder();
+  const chunks = [], central = [];
+  let offset = 0;
+  for (const f of files) {
+    const nb = enc.encode(f.name);
+    const crc = crc32(f.data);
+    const local = new Uint8Array(30 + nb.length);
+    const dv = new DataView(local.buffer);
+    dv.setUint32(0, 0x04034b50, true);
+    dv.setUint16(4, 20, true);
+    dv.setUint32(14, crc, true);
+    dv.setUint32(18, f.data.length, true);
+    dv.setUint32(22, f.data.length, true);
+    dv.setUint16(26, nb.length, true);
+    local.set(nb, 30);
+    chunks.push(local, f.data);
+    const cd = new Uint8Array(46 + nb.length);
+    const cdv = new DataView(cd.buffer);
+    cdv.setUint32(0, 0x02014b50, true);
+    cdv.setUint16(4, 20, true);
+    cdv.setUint16(6, 20, true);
+    cdv.setUint32(16, crc, true);
+    cdv.setUint32(20, f.data.length, true);
+    cdv.setUint32(24, f.data.length, true);
+    cdv.setUint16(28, nb.length, true);
+    cdv.setUint32(42, offset, true);
+    cd.set(nb, 46);
+    central.push(cd);
+    offset += local.length + f.data.length;
+  }
+  const cSize = central.reduce((s, c) => s + c.length, 0);
+  const end = new Uint8Array(22);
+  const edv = new DataView(end.buffer);
+  edv.setUint32(0, 0x06054b50, true);
+  edv.setUint16(8, files.length, true);
+  edv.setUint16(10, files.length, true);
+  edv.setUint32(12, cSize, true);
+  edv.setUint32(16, offset, true);
+  return new Blob([...chunks, ...central, end], {
+    type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  });
+}
+function xmlEsc(s) {
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function docxCell(text) {
+  return '<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr><w:p><w:r><w:t xml:space="preserve">' + xmlEsc(text) + '</w:t></w:r></w:p></w:tc>';
+}
+function docxRow(cells) { return '<w:tr>' + cells.map(docxCell).join('') + '</w:tr>'; }
+function buildDocxXml() {
+  const dates = Object.keys(schedule).sort();
+  const fmt = k => { const p = k.split("-"); return (+p[1]) + "月" + (+p[2]) + "日"; };
+  // 干部排班表（表头用"值班课长"，与 Word 导入规则一致）
+  let t1 = '<w:tbl>' + docxRow(["日期"].concat(dates.map(fmt)));
+  [["带班领导", "leader"], ["支撑干部", "support"], ["生产厂长", "factory"], ["值班课长", "kuzhang"]].forEach(([n, rk]) => {
+    t1 += docxRow([n].concat(dates.map(k => (schedule[k] && schedule[k][rk]) || "")));
+  });
+  t1 += '</w:tbl>';
+  // 电话清单（结尾加分号，防止导入时姓名粘连）
+  const seen = {}, plines = [];
+  dates.forEach(k => ["leader", "support", "factory", "kuzhang"].forEach(rk => {
+    const n = ((schedule[k] || {})[rk] || "").trim();
+    if (n && !seen[n]) { seen[n] = 1; plines.push(n + " " + (phones[n] || "") + "；"); }
+  }));
+  plant.forEach(r => {
+    const n = (r.name || "").trim();
+    if (n && !seen[n]) { seen[n] = 1; plines.push(n + " " + (r.phone || phones[n] || "") + "；"); }
+  });
+  // 技术设备应急值班表
+  let t2 = '<w:tbl>' + docxRow(["起止日期", "值班人员", "电话"]);
+  plant.forEach(r => {
+    const f = s => { if (!s) return ""; const p = s.split("-"); return (+p[1]) + "月" + (+p[2]) + "日"; };
+    t2 += docxRow([f(r.start) + "-" + f(r.end), r.name || "", r.phone || ""]);
+  });
+  t2 += '</w:tbl>';
+  const body =
+    '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>福建天甫电子材料有限公司干部排班表</w:t></w:r></w:p>' + t1 +
+    '<w:p><w:r><w:t>【联系电话】' + plines.join('') + '</w:t></w:r></w:p>' +
+    '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>技术设备应急值班表</w:t></w:r></w:p>' + t2;
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+    '<w:body>' + body + '<w:sectPr/></w:body></w:document>';
+}
+function buildDocxBlob() {
+  const enc = new TextEncoder();
+  return makeZip([
+    { name: "[Content_Types].xml", data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>') },
+    { name: "_rels/.rels", data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>') },
+    { name: "word/document.xml", data: enc.encode(buildDocxXml()) }
+  ]);
+}
+function exportDocx() {
+  const dates = Object.keys(schedule).sort();
+  if (!dates.length) { showToast("没有可导出的排班", true); return; }
+  const blob = buildDocxBlob();
+  const fname = "干部排班表_" + dates[0] + "_" + dates[dates.length - 1] + ".docx";
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = fname;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  showToast("Word 排班表已导出 ✓");
 }
 
 /* ========= GitHub 一键推送 ========= */
