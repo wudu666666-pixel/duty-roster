@@ -881,43 +881,138 @@ function makeZip(files) {
 function xmlEsc(s) {
   return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
-function docxCell(text) {
-  return '<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr><w:p><w:r><w:t xml:space="preserve">' + xmlEsc(text) + '</w:t></w:r></w:p></w:tc>';
+// 单元格：w=列宽, bold=加粗, span=跨列数, center=居中, nowrap=不换行
+function docxTc(text, w, bold, span, center, nowrap) {
+  let p = '<w:tc><w:tcPr><w:tcW w:w="' + w + '" w:type="dxa"/>';
+  if (span > 1) p += '<w:gridSpan w:val="' + span + '"/>';
+  p += '<w:shd w:val="clear" w:color="auto" w:fill="FFFFFF"/>';
+  if (nowrap) p += '<w:noWrap/>';
+  p += '<w:vAlign w:val="center"/></w:tcPr>';
+  p += '<w:p><w:pPr>' + (center === false ? '' : '<w:jc w:val="center"/>') + '</w:pPr><w:r><w:rPr>'
+     + (bold ? '<w:b/>' : '')
+     + '<w:rFonts w:ascii="宋体" w:hAnsi="宋体" w:eastAsia="宋体"/><w:sz w:val="21"/></w:rPr>'
+     + '<w:t xml:space="preserve">' + xmlEsc(text) + '</w:t></w:r></w:p></w:tc>';
+  return p;
 }
-function docxRow(cells) { return '<w:tr>' + cells.map(docxCell).join('') + '</w:tr>'; }
-function buildDocxXml() {
-  const dates = Object.keys(schedule).sort();
-  const fmt = k => { const p = k.split("-"); return (+p[1]) + "月" + (+p[2]) + "日"; };
-  // 干部排班表（表头用"值班课长"，与 Word 导入规则一致）
-  let t1 = '<w:tbl>' + docxRow(["日期"].concat(dates.map(fmt)));
-  [["带班领导", "leader"], ["支撑干部", "support"], ["生产厂长", "factory"], ["值班课长", "kuzhang"]].forEach(([n, rk]) => {
-    t1 += docxRow([n].concat(dates.map(k => (schedule[k] && schedule[k][rk]) || "")));
-  });
-  t1 += '</w:tbl>';
-  // 电话清单（结尾加分号，防止导入时姓名粘连）
-  const seen = {}, plines = [];
-  dates.forEach(k => ["leader", "support", "factory", "kuzhang"].forEach(rk => {
+function docxTr(cells) { return '<w:tr>' + cells + '</w:tr>'; }
+function docxPara(text, bold, size) {
+  return '<w:p><w:pPr><w:spacing w:after="40"/></w:pPr><w:r><w:rPr>'
+    + (bold ? '<w:b/>' : '')
+    + '<w:rFonts w:ascii="宋体" w:hAnsi="宋体" w:eastAsia="宋体"/><w:sz w:val="' + (size || 21) + '"/></w:rPr>'
+    + '<w:t xml:space="preserve">' + xmlEsc(text) + '</w:t></w:r></w:p>';
+}
+function uniqRole(rk) {
+  const out = [], seen = {};
+  Object.keys(schedule).sort().forEach(k => {
     const n = ((schedule[k] || {})[rk] || "").trim();
-    if (n && !seen[n]) { seen[n] = 1; plines.push(n + " " + (phones[n] || "") + "；"); }
-  }));
-  plant.forEach(r => {
-    const n = (r.name || "").trim();
-    if (n && !seen[n]) { seen[n] = 1; plines.push(n + " " + (r.phone || phones[n] || "") + "；"); }
+    if (n && !seen[n]) { seen[n] = 1; out.push(n); }
   });
-  // 技术设备应急值班表
-  let t2 = '<w:tbl>' + docxRow(["起止日期", "值班人员", "电话"]);
-  plant.forEach(r => {
-    const f = s => { if (!s) return ""; const p = s.split("-"); return (+p[1]) + "月" + (+p[2]) + "日"; };
-    t2 += docxRow([f(r.start) + "-" + f(r.end), r.name || "", r.phone || ""]);
+  return out;
+}
+function phoneLine(names) {
+  return names.map(n => n + (phones[n] ? " " + phones[n] : "")).join("、");
+}
+// 与原始《干部值班安排表》完全一致的版式：横版A4 + 每周一块（周日起）+ 备注行 + 分类电话
+function buildDocxXml() {
+  const keys = Object.keys(schedule).sort();
+  const ROLE_ROWS = [["带班领导", "leader"], ["支撑干部", "support"], ["生产厂长", "factory"], ["值班课长", "kuzhang"]];
+  const COL = 2726, COLS = 8;
+  // —— 标题（按排班月份） ——
+  const ym = [...new Set(keys.map(k => k.slice(0, 7)))];
+  const y = ym[0].slice(0, 4);
+  const ms = ym.map(s => +s.slice(5, 7));
+  const monthStr = ms.length === 1 ? (ms[0] + "月份") : (ms[0] + "-" + ms[ms.length - 1] + "月份");
+  const today = new Date();
+  const title = "福建天甫" + y + "年" + monthStr + "干部值班安排表";
+  window.__docxTitle = title;
+  // —— 分组：从首日所在周的周日，到排班最后一天，末块不足补空 ——
+  const first = new Date(keys[0] + "T00:00:00");
+  const last = new Date(keys[keys.length - 1] + "T00:00:00");
+  const start = new Date(first);
+  start.setDate(start.getDate() - first.getDay());
+  const weeks = [];
+  for (const d = new Date(start); d <= last; d.setDate(d.getDate() + 1)) {
+    if (d.getDay() === 0) weeks.push([]);
+    weeks[weeks.length - 1].push(new Date(d));
+  }
+  // —— 表格 ——
+  let grid = '<w:tblGrid>';
+  for (let i = 0; i < COLS; i++) grid += '<w:gridCol w:w="' + (i === 0 ? COL : 2727) + '"/>';
+  grid += '</w:tblGrid>';
+  const borders = '<w:tblBorders>'
+    + '<w:top w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:left w:val="single" w:sz="4" w:space="0" w:color="auto"/>'
+    + '<w:bottom w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:right w:val="single" w:sz="4" w:space="0" w:color="auto"/>'
+    + '<w:insideH w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="auto"/>'
+    + '</w:tblBorders>';
+  let rows = "";
+  weeks.forEach(wk => {
+    let r0 = docxTc("日 期", COL, true, 1, true, false);
+    wk.forEach(d => {
+      r0 += docxTc((d.getMonth() + 1) + "月" + d.getDate() + "日（" + weekdayCN[d.getDay()] + "）", 2727, true, 1, true, true);
+    });
+    for (let i = wk.length; i < 7; i++) r0 += docxTc("", 2727, false, 1, true, false);
+    rows += docxTr(r0);
+    ROLE_ROWS.forEach(([label, rk]) => {
+      let r = docxTc(label, COL, true, 1, true, false);
+      wk.forEach(d => {
+        const v = ((schedule[key(d)] || {})[rk] || "").trim();
+        r += docxTc(v, 2727, false, 1, true, false);
+      });
+      for (let i = wk.length; i < 7; i++) r += docxTc("", 2727, false, 1, true, false);
+      rows += docxTr(r);
+    });
   });
-  t2 += '</w:tbl>';
-  const body =
-    '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>福建天甫电子材料有限公司干部排班表</w:t></w:r></w:p>' + t1 +
-    '<w:p><w:r><w:t>【联系电话】' + plines.join('') + '</w:t></w:r></w:p>' +
-    '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>技术设备应急值班表</w:t></w:r></w:p>' + t2;
-  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
-    '<w:body>' + body + '<w:sectPr/></w:body></w:document>';
+  // 备注行（原文照搬）
+  const note = "1.值班干部遇有紧急情况，必须在第一时间向带班领导和公司领导汇报，值班干部按排班段轮流值班，循环替换。"
+    + "2.值班人员必须保持24小时电话畅通，严格按干部值班规定制度要求执行，值班干部联系电话见背面。3.带班领导以周为单位排班。";
+  rows += docxTr(docxTc("备注", COL, true, 1, true, false) + docxTc(note, COL * 7, false, 7, false, false));
+  const table = '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:jc w:val="center"/>' + borders + '</w:tblPr>'
+    + grid + rows + '</w:tbl>';
+  // —— 电话与厂务部分（分类同原表） ——
+  const leaders = uniqRole("leader");
+  if (phones["艾合买提艾尔肯"] && leaders.indexOf("艾合买提艾尔肯") < 0) leaders.push("艾合买提艾尔肯");
+  const factories = uniqRole("factory");
+  const supports = uniqRole("support");
+  const kuzhangs = uniqRole("kuzhang");
+  const plantNames = [], pseen = {};
+  plant.forEach(r => { const n = (r.name || "").trim(); if (n && !pseen[n]) { pseen[n] = 1; plantNames.push(n); } });
+  let tail = "";
+  tail += docxPara("公司值班领导：黄斌斌（B岗杜开堂）");
+  tail += docxPara("生产值班总负责人：刘奕丰（B岗艾合买提艾尔肯）");
+  tail += docxPara("公司领导电话：");
+  tail += docxPara(phoneLine(leaders));
+  tail += docxPara("生产干部电话：");
+  tail += docxPara(phoneLine(factories));
+  tail += docxPara("值班干部（" + supports.length + " 人）：");
+  tail += docxPara(phoneLine(supports));
+  tail += docxPara("值班课长（" + kuzhangs.length + " 人）：");
+  tail += docxPara(phoneLine(kuzhangs));
+  tail += docxPara("厂务电话值班（" + plantNames.length + " 人）：");
+  tail += docxPara(phoneLine(plantNames));
+  tail += docxPara("厂务部值班：");
+  const fmtD = s => { if (!s) return ""; const p = s.split("-"); return (+p[1]) + "月" + (+p[2]) + "日"; };
+  let lastMonth = "";
+  plant.slice().sort((a, b) => (a.start || "").localeCompare(b.start || "")).forEach(r => {
+    if (!r.start) return;
+    const m = r.start.slice(5, 7) + "月份";
+    if (m !== lastMonth) { tail += docxPara(m); lastMonth = m; }
+    tail += docxPara(fmtD(r.start) + "-" + fmtD(r.end) + " " + (r.name || "") + " " + (r.phone || ""));
+  });
+  // —— 页首说明（原文照搬） ——
+  const head =
+    docxPara(title, true, 36).replace('<w:p><w:pPr><w:spacing w:after="40"/></w:pPr>',
+      '<w:p><w:pPr><w:spacing w:after="80"/><w:jc w:val="center"/></w:pPr>')
+    + docxPara("制表时间：" + today.getFullYear() + "年" + (today.getMonth() + 1) + "月" + today.getDate() + "日"
+        + "　　　　　　　　　　　　　　　　签发：")
+    + docxPara("外部应急联络方式：县应急管理局办公室：0597-3969283（应急中心）0597-3843678（值班电话）、上杭县蛟洋消防站：0597-3620119")
+    + docxPara("公司值班领导：黄斌斌（B岗杜开堂）、生产值班总负责人：刘奕丰（B岗艾合买提艾尔肯）。");
+  // —— 横版A4页面设置（与原表一致） ——
+  const sect = '<w:sectPr><w:pgSz w:w="23811" w:h="16838"/>'
+    + '<w:pgMar w:top="680" w:right="850" w:bottom="680" w:left="850" w:header="720" w:footer="720" w:gutter="0"/>'
+    + '<w:cols w:space="720"/><w:docGrid w:linePitch="360"/></w:sectPr>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+    + '<w:body>' + head + table + tail + sect + '</w:body></w:document>';
 }
 function buildDocxBlob() {
   const enc = new TextEncoder();
@@ -931,7 +1026,7 @@ function exportDocx() {
   const dates = Object.keys(schedule).sort();
   if (!dates.length) { showToast("没有可导出的排班", true); return; }
   const blob = buildDocxBlob();
-  const fname = "干部排班表_" + dates[0] + "_" + dates[dates.length - 1] + ".docx";
+  const fname = (window.__docxTitle || "干部值班安排表") + ".docx";
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url; a.download = fname;
