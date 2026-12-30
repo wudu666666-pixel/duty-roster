@@ -253,16 +253,22 @@
         <button class="btn-primary btn-sm" onclick="document.getElementById('docxFile').click()">⇧ 选择 Word 文件（.docx）</button>
         <input type="file" id="docxFile" accept=".docx" style="display:none" onchange="importDocx(event)">
         <label style="display:inline-flex;align-items:center;gap:5px;margin-left:8px;font-size:13px;color:#374151;cursor:pointer;">
-          <input type="checkbox" id="importReplace" checked style="cursor:pointer;">
-          导入前清空旧排班（推荐）
+          <input type="checkbox" id="importKeep" checked style="cursor:pointer;">
+          保留之前月份的数据（推荐）
         </label>
-        <span style="font-size:12px;color:#9ca3af;">不勾则只覆盖同日期数据</span>
+        <span style="font-size:12px;color:#9ca3af;">勾选=旧月份保留、新月份追加；取消勾选=先清空再导入</span>
       </div>
       <div id="importMsg" style="font-size:13px;line-height:1.7;margin-top:10px;"></div>
     </div>
 
     <div class="panel">
       <h3>干部排班表</h3>
+      <div class="ctrl-row" style="margin-bottom:10px;">
+        <span style="font-size:13px;color:#6b7385;">显示月份</span>
+        <select id="monthFilter" onchange="onMonthFilter()"></select>
+        <button class="btn-ghost btn-sm" onclick="jumpCurMonth()">回到当月</button>
+        <span style="font-size:12px;color:#9ca3af;">表格只显示所选月份，所有月份的数据都完整保存</span>
+      </div>
       <div class="edit-toolbar admin-only">
         <button class="btn-success btn-sm" onclick="saveSchedule()">💾 保存（本机）</button>
         <button class="btn-primary btn-sm" onclick="pushCloud()">☁️ 一键推送到云端</button>
@@ -462,22 +468,26 @@ async function importDocx(e) {
   if (!f) return;
   e.target.value = "";
   const year = parseInt(document.getElementById("importYear").value, 10) || new Date().getFullYear();
-  const clear = document.getElementById("importReplace").checked;
+  const keep = document.getElementById("importKeep").checked;
+  const clear = !keep;
   setImportMsg("正在读取「" + f.name + "」…", "#6b7385");
   try {
     if (clear) {
       schedule = {};
       phones = {};
       setImportMsg("🧹 已清空旧排班，正在导入新数据…", "#6b7385");
+    } else {
+      setImportMsg("📚 保留之前月份数据，正在追加导入…", "#6b7385");
     }
     const buf = await f.arrayBuffer();
     const xml = await unzipEntry(buf, "word/document.xml");
     const res = parseScheduleXml(xml, year);
     if (res.dates === 0) throw new Error("没找到日期行");
+    if (res.firstMonth) selMonth = res.firstMonth;  // 导入后自动切到该月份
     renderTable(); renderGen();
     setImportMsg(
       "导入成功 ✓ 识别 <b>" + res.dates + "</b> 个日期、" + res.people + " 条值班、" + res.phones + " 个电话" +
-      (clear ? "（旧排班已清空）" : "（同日期已覆盖）"),
+      (clear ? "（旧排班已清空）" : "（之前月份已保留）"),
       "#16a34a"
     );
     showToast("Word 排班表导入成功 ✓");
@@ -542,7 +552,7 @@ function parseScheduleXml(xmlText, year) {
     s = s.replace(/（安环）/g, "").trim();   // 兜底去掉残留的（安环）标记
     return s;
   };
-  let dates = [], dateCount = 0, peopleCount = 0;
+  let dates = [], dateCount = 0, peopleCount = 0, firstKey = "";
   for (let ti = 0; ti < tables.length; ti++) {
     const trs = tables[ti].getElementsByTagNameNS(W, "tr");
     for (let ri = 0; ri < trs.length; ri++) {
@@ -560,6 +570,7 @@ function parseScheduleXml(xmlText, year) {
           const m = cells[ci].match(/(\d{1,2})月(\d{1,2})日/);
           if (m) {
             dates[ci] = year + "-" + pad(+m[1]) + "-" + pad(+m[2]);
+            if (!firstKey) firstKey = dates[ci];
             dateCount++;
           }
         }
@@ -591,7 +602,7 @@ function parseScheduleXml(xmlText, year) {
     if (before && /[\u4e00-\u9fa5]/.test(before)) continue;
     if (phones[m[1]] !== m[2]) { phones[m[1]] = m[2]; phoneCount++; }
   }
-  return { dates: dateCount, people: peopleCount, phones: phoneCount };
+  return { dates: dateCount, people: peopleCount, phones: phoneCount, firstMonth: firstKey.slice(0, 7) };
 }
 
 /* ========= 加载云端 ========= */
@@ -631,7 +642,12 @@ function showToast(msg, isErr) {
 
 function renderTable() {
   const root = document.getElementById("scheduleTable");
-  const dates = Object.keys(schedule).sort();
+  renderMonthFilter();
+  const dates = Object.keys(schedule).sort().filter(k => k.slice(0, 7) === selMonth);
+  if (!dates.length) {
+    root.innerHTML = '<div style="padding:26px;text-align:center;color:#9ca3af;font-size:13px;">该月份暂无排班数据，可用上方「从 Word 导入」添加</div>';
+    return;
+  }
   const roles = [
     { k: "leader",  n: "带班领导", cls: "leader-col" },
     { k: "support", n: "支撑干部" },
@@ -670,6 +686,23 @@ function renderTable() {
     });
   });
 }
+
+/* ========= 月份筛选（排班表只显示所选月份） ========= */
+let selMonth = "";
+function renderMonthFilter() {
+  const sel = document.getElementById("monthFilter");
+  if (!sel) return;
+  const months = [...new Set(Object.keys(schedule).map(k => k.slice(0, 7)))];
+  const cur = key(new Date()).slice(0, 7);
+  if (months.indexOf(cur) < 0) months.push(cur);
+  months.sort();
+  if (months.indexOf(selMonth) < 0) selMonth = cur;
+  sel.innerHTML = months.map(m =>
+    '<option value="' + m + '"' + (m === selMonth ? " selected" : "") + '>'
+    + m.slice(0, 4) + "年" + parseInt(m.slice(5), 10) + "月</option>").join("");
+}
+function onMonthFilter() { selMonth = document.getElementById("monthFilter").value; renderTable(); }
+function jumpCurMonth() { selMonth = key(new Date()).slice(0, 7); renderTable(); }
 
 function saveSchedule() {
   lsSet("tianfu_schedule", JSON.stringify(schedule));
