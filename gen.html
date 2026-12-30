@@ -309,7 +309,7 @@
         <button class="btn-primary btn-sm" onclick="pushCloud()">☁️ 一键推送到云端</button>
         <button class="btn-ghost btn-sm" onclick="exportData()">⇩ 导出 JSON（备用）</button>
         <button class="btn-warn btn-sm" onclick="resetSafety()">↺ 恢复原始</button>
-        <button class="btn-primary btn-sm" onclick="addSafetyRow()">＋ 新增一周</button>
+        <button class="btn-primary btn-sm" onclick="addSafetyRow()">＋ 新增一个周末</button>
       </div>
       <div id="safetyTable"></div>
       <div class="sync-tip admin-only">
@@ -792,17 +792,19 @@ function resetSafety() {
   saveSafety();
 }
 function addSafetyRow() {
-  let start, end;
+  // 安环只排周末：新增的行固定为"下一个周六 ~ 周日"（2天）
+  let d;
   if (safety.length > 0) {
-    const lastEnd = new Date(safety[safety.length - 1].end + "T00:00:00");
-    lastEnd.setDate(lastEnd.getDate() + 1);
-    start = key(lastEnd);
-    const e2 = new Date(lastEnd); e2.setDate(e2.getDate() + 6);
-    end = key(e2);
+    d = new Date(safety[safety.length - 1].end + "T00:00:00");
+    d.setDate(d.getDate() + 1);
+    while (d.getDay() !== 6) d.setDate(d.getDate() + 1);  // 前进到周六
   } else {
-    const d = new Date(); start = key(d);
-    const d2 = new Date(d); d2.setDate(d2.getDate() + 6); end = key(d2);
+    d = new Date();
+    d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7));  // 本周六（今天是周六则取今天）
   }
+  const start = key(d);
+  const sun = new Date(d); sun.setDate(sun.getDate() + 1);
+  const end = key(sun);
   safety.push({ start, end, name: "", phone: "" });
   renderSafety();
 }
