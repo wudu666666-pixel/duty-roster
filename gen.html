@@ -533,7 +533,15 @@ function parseScheduleXml(xmlText, year) {
   const tables = doc.getElementsByTagNameNS(W, "tbl");
   if (!tables.length) throw new Error("文档里没有表格");
   const norm = s => (s || "").replace(/[\s\u3000]/g, "");
-  const roleMap = { "带班领导": "leader", "支撑干部": "support", "生产厂长": "factory", "值班课长": "kuzhang" };
+  const roleMap = { "带班领导": "leader", "支撑干部": "support", "生产厂长": "factory", "值班课长": "kuzhang", "值班主任": "kuzhang" };
+  // 清洗单元格："/"视为无排班；"谢宇洋/钟茂林（安环）"只取值班主任"谢宇洋"（安环由④tab单独管理）
+  const cleanName = s => {
+    s = (s || "").trim();
+    if (!s || s === "/" || s === "—" || s === "-") return "";
+    s = s.replace(/\/[^/]*（安环）/g, "");   // 删掉"/某某（安环）"部分
+    s = s.replace(/（安环）/g, "").trim();   // 兜底去掉残留的（安环）标记
+    return s;
+  };
   let dates = [], dateCount = 0, peopleCount = 0;
   for (let ti = 0; ti < tables.length; ti++) {
     const trs = tables[ti].getElementsByTagNameNS(W, "tr");
@@ -563,8 +571,10 @@ function parseScheduleXml(xmlText, year) {
       }
       if (!roleKey || !dates.length) continue;
       for (let ci = 1; ci < cells.length; ci++) {
-        const dk = dates[ci], name = cells[ci];
-        if (!dk || !name) continue;
+        const dk = dates[ci];
+        if (!dk) continue;
+        const name = cleanName(cells[ci]);
+        if (!name) continue;
         if (!schedule[dk]) schedule[dk] = {};
         schedule[dk][roleKey] = name;
         peopleCount++;
