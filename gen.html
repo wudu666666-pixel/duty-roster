@@ -457,7 +457,7 @@ function switchTab(name) {
     document.getElementById("tab-" + n).classList.toggle("active", name === n);
     document.getElementById("panel-" + n).style.display = name === n ? "block" : "none";
   }
-  if (name === "edit") { selMonth = key(new Date()).slice(0, 7); renderTable(); }  // 进②tab直接显示当月
+  if (name === "edit") { selMonth = key(currentDate()).slice(0, 7); renderTable(); }  // 进②tab按①所选日期的月份显示
   if (name === "plant") renderPlant();
   if (name === "safety") renderSafety();
 }
@@ -696,14 +696,14 @@ function renderMonthFilter() {
   const cur = key(new Date()).slice(0, 7);
   if (months.indexOf(cur) < 0) months.push(cur);
   months.sort();
-  if (months.indexOf(selMonth) < 0) selMonth = cur;
+  if (months.indexOf(selMonth) < 0) selMonth = key(currentDate()).slice(0, 7);
   sel.innerHTML = months.map(m =>
     '<option value="' + m + '"' + (m === selMonth ? " selected" : "") + '>'
     + m.slice(0, 4) + "年" + parseInt(m.slice(5), 10) + "月"
     + (m === cur ? "（当月）" : "") + "</option>").join("");
 }
 function onMonthFilter() { selMonth = document.getElementById("monthFilter").value; renderTable(); }
-function jumpCurMonth() { selMonth = key(new Date()).slice(0, 7); renderTable(); }
+function jumpCurMonth() { selMonth = key(currentDate()).slice(0, 7); renderTable(); }
 
 function saveSchedule() {
   lsSet("tianfu_schedule", JSON.stringify(schedule));
