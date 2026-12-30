@@ -279,6 +279,7 @@
       <div id="scheduleTable"></div>
       <div class="sync-tip admin-only" id="scheduleTip">
         <b>推送到云端（首次需设置 token）：</b> 点「☁️ 一键推送到云端」→ 按提示输入 GitHub token（只存本机浏览器）→ 以后一键推送，同事刷新页面即看到最新。
+        <br><button class="btn-ghost btn-sm" style="margin-top:8px;" onclick="resetGhToken()">🔑 更换推送Token</button>
       </div>
     </div>
   </div>
@@ -1216,6 +1217,12 @@ const GH_REPO  = "duty-roster";
 const GH_PATH  = "data.json";
 
 function getGhToken() { return lsGet("tianfu_gh_token"); }
+function resetGhToken() {
+  const t = prompt("粘贴新的 GitHub token（用于「☁️ 一键推送到云端」，只存本机浏览器）：", "");
+  if (!t || !t.trim()) return;
+  lsSet("tianfu_gh_token", t.trim());
+  showToast("推送 token 已更新 ✓");
+}
 function setGhToken(t) { lsSet("tianfu_gh_token", t); }
 function clearGhToken() { lsSet("tianfu_gh_token", ""); }
 
