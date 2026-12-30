@@ -135,15 +135,15 @@
   table.schedule tr.today-row td { background: #fffbeb; }
   table.schedule tr.today-row td.date-col { background: #fef3c7; }
 
-  table.plant-schedule { min-width: 840px; }
+  table.plant-schedule { min-width: 650px; }
   table.plant-schedule th, table.plant-schedule td { padding: 6px 8px; }
-  table.plant-schedule .date-range-col { width: 42%; min-width: 280px; }
-  table.plant-schedule .name-col { width: 24%; }
+  table.plant-schedule .date-range-col { width: 40%; min-width: 270px; }
+  table.plant-schedule .name-col { width: 22%; }
   table.plant-schedule .phone-col { width: 24%; }
-  table.plant-schedule .op-col { width: 10%; min-width: 70px; }
+  table.plant-schedule .op-col { width: 14%; min-width: 76px; }
   table.plant-schedule td.op-col { border-right: none; }
   table.plant-schedule .date-range-wrap { display: flex; gap: 4px; align-items: center; }
-  table.plant-schedule .date-range-wrap input[type="date"] { flex: 1 1 0; min-width: 122px; text-align: center; font-size: 12px; }
+  table.plant-schedule .date-range-wrap input[type="date"] { flex: 1 1 0; min-width: 116px; text-align: center; font-size: 12px; padding: 5px 2px; }
   table.plant-schedule .date-range-wrap .sep { font-size: 11px; color: #9ca3af; flex-shrink: 0; }
 
   .sync-tip {
@@ -172,6 +172,21 @@
     table.schedule { font-size: 12px; min-width: 640px; }
     table.schedule .date-col { width: 68px; min-width: 68px; padding-left: 5px; }
     table.schedule td input { font-size: 12.5px; padding: 5px 2px; }
+    /* 厂务/安环表：手机端改卡片式堆叠，日期、姓名、删除按钮同屏可见 */
+    table.plant-schedule { min-width: 0; display: block; }
+    table.plant-schedule thead { display: none; }
+    table.plant-schedule tbody { display: block; }
+    table.plant-schedule tr {
+      display: block; border: 1px solid #e2e8f0; border-radius: 8px;
+      margin-bottom: 8px; padding: 6px 10px; background: #fff;
+    }
+    table.plant-schedule td {
+      display: block; width: auto !important; min-width: 0 !important;
+      border: none !important; padding: 4px 0; text-align: left;
+    }
+    table.plant-schedule .date-range-wrap input[type="date"] { min-width: 0; }
+    table.plant-schedule td.op-col { text-align: right; padding-top: 2px; }
+    table.plant-schedule td.op-col button { padding: 6px 14px; }
   }
 </style>
 </head>
