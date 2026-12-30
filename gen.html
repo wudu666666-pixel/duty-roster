@@ -793,20 +793,19 @@ function resetSafety() {
   saveSafety();
 }
 function addSafetyRow() {
-  // 安环只排周末：新增的行固定为"下一个周六 ~ 周日"（2天）
-  let d;
+  // 安环只排周末：一次新增两行——一行周六、一行周日（可分别排不同的人）
+  let sat;
   if (safety.length > 0) {
-    d = new Date(safety[safety.length - 1].end + "T00:00:00");
-    d.setDate(d.getDate() + 1);
-    while (d.getDay() !== 6) d.setDate(d.getDate() + 1);  // 前进到周六
+    sat = new Date(safety[safety.length - 1].end + "T00:00:00");
+    sat.setDate(sat.getDate() + 1);
+    while (sat.getDay() !== 6) sat.setDate(sat.getDate() + 1);  // 前进到周六
   } else {
-    d = new Date();
-    d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7));  // 本周六（今天是周六则取今天）
+    sat = new Date();
+    sat.setDate(sat.getDate() + ((6 - sat.getDay() + 7) % 7));  // 本周六（今天是周六则取今天）
   }
-  const start = key(d);
-  const sun = new Date(d); sun.setDate(sun.getDate() + 1);
-  const end = key(sun);
-  safety.push({ start, end, name: "", phone: "" });
+  const sun = new Date(sat); sun.setDate(sun.getDate() + 1);
+  safety.push({ start: key(sat), end: key(sat), name: "", phone: "" });  // 周六
+  safety.push({ start: key(sun), end: key(sun), name: "", phone: "" });  // 周日
   renderSafety();
 }
 function removeSafetyRow(idx) {
