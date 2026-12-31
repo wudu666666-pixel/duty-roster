@@ -1,6 +1,6 @@
 {
   "schema": "v2",
-  "updated_at": "2026-12-30",
+  "updated_at": "2026-12-31",
   "schedule": {
     "2026-12-01": {
       "leader": "杜开堂",
@@ -181,7 +181,7 @@
       "leader": "杜开堂"
     },
     "2027-01-01": {
-      "leader": "杜开堂",
+      "leader": "华鹏",
       "support": "范建平",
       "factory": "罗永春",
       "kuzhang": "官叶腾"
@@ -192,7 +192,7 @@
       "kuzhang": "谢宇洋"
     },
     "2027-01-03": {
-      "leader": "华鹏",
+      "leader": "杜开堂",
       "factory": "郑义达",
       "kuzhang": "卢治"
     },
